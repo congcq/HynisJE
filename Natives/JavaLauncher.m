@@ -99,6 +99,35 @@ void init_loadCustomJvmFlags(int* argc, const char** argv) {
     }
 }
 
+NSString *minecraftBaseVersion(NSDictionary *metadata) {
+    id inherited = metadata[@"inheritsFrom"];
+    if ([inherited isKindOfClass:NSString.class] && [inherited length] > 0) {
+        return inherited;
+    }
+
+    id identifier = metadata[@"id"];
+    if (![identifier isKindOfClass:NSString.class]) return nil;
+
+    NSRegularExpression *regex =
+        [NSRegularExpression regularExpressionWithPattern:@"\\d+\\.\\d+(?:\\.\\d+)?"
+                                                  options:0
+                                                    error:nil];
+    NSTextCheckingResult *match =
+        [regex firstMatchInString:identifier
+                          options:0
+                            range:NSMakeRange(0, [identifier length])];
+
+    return match ? [identifier substringWithRange:match.range] : nil;
+}
+
+void getMinecraftVersion(NSString *version, int *major, int *minor) {
+    NSArray<NSString *> *parts = [version componentsSeparatedByString:@"."];
+    if (parts.count < 2) return;
+
+    *major = parts[0].integerValue;
+    *minor = parts[1].integerValue;
+}
+
 int launchJVM(NSString *username, id launchTarget, int width, int height, int minVersion) {
     NSLog(@"[JavaLauncher] Beginning JVM launch");
 
@@ -238,7 +267,27 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     }
     margv[++margc] = "-Xms128M";
     margv[++margc] = [NSString stringWithFormat:@"-Xmx%dM", allocmem].UTF8String;
-    margv[++margc] = [NSString stringWithFormat:@"-Djava.library.path=%@/Frameworks", NSBundle.mainBundle.bundlePath].UTF8String;
+    NSString *bundlePath = NSBundle.mainBundle.bundlePath;
+    NSString *nativeLibrariesPath = [NSString stringWithFormat:@"%@/Frameworks", bundlePath];
+    // setup lwjgl
+    NSString *lwjglVersion = @"3.3.3"; // default to 3.3.3
+    if ([launchTarget isKindOfClass:NSDictionary.class]) {
+        NSString *version = minecraftBaseVersion(launchTarget);
+        int major = 0, minor = 0;
+
+        if (version) {
+            getMinecraftVersion(version, &major, &minor);
+            if (major == 1) {
+                lwjglVersion = @"3.3.3";
+            } else if (major >= 26) {
+                lwjglVersion = @"3.4.1";
+            }
+        }
+    }
+
+    NSLog(@"[JavaLauncher] lwjgl version is set to %@", lwjglVersion);
+    nativeLibrariesPath = [nativeLibrariesPath stringByAppendingFormat:@":%@/Frameworks/lwjgl/%@", bundlePath, lwjglVersion];
+    margv[++margc] = [NSString stringWithFormat:@"-Djava.library.path=%@", nativeLibrariesPath].UTF8String;
     margv[++margc] = [NSString stringWithFormat:@"-Duser.dir=%@", gameDir].UTF8String;
     margv[++margc] = [NSString stringWithFormat:@"-Duser.home=%s", getenv("HYNIS_HOME")].UTF8String;
     margv[++margc] = [NSString stringWithFormat:@"-Duser.timezone=%@", NSTimeZone.localTimeZone.name].UTF8String;
@@ -362,6 +411,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     NSLog(@"[Init] Found JLI lib");
 
     NSString *classpath = [NSString stringWithFormat:@"%@/*", librariesPath];
+    classpath = [classpath stringByAppendingFormat:@":%@/lwjgl/%@/lwjgl.jar", librariesPath, lwjglVersion];
     if (launchJar) {
         classpath = [classpath stringByAppendingFormat:@":%@", launchTarget];
     }
