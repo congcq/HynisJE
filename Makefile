@@ -348,8 +348,8 @@ payload: native dep_mg java jre assets
 	cp -R $(SOURCEDIR)/Natives/resources/* $(WORKINGDIR)/Hynis.app/ || exit 1
 	cp $(WORKINGDIR)/*.dylib $(WORKINGDIR)/Hynis.app/Frameworks/ || exit 1
 	cp -R $(SOURCEDIR)/JavaApp/libs/others/* $(WORKINGDIR)/Hynis.app/libs/ || exit 1
-	cp $(SOURCEDIR)/JavaApp/build/lwjgl.jar $(WORKINGDIR)/Hynis.app/libs/lwjgl/3.4.1/ || exit 1
 	cp $(SOURCEDIR)/JavaApp/build/*.jar $(WORKINGDIR)/Hynis.app/libs/ || exit 1
+	mv $(WORKINGDIR)/Hynis.app/libs/lwjgl.jar $(WORKINGDIR)/Hynis.app/libs/lwjgl/3.4.1/ || exit 1
 	cp -R $(SOURCEDIR)/JavaApp/libs/caciocavallo/* $(WORKINGDIR)/Hynis.app/libs_caciocavallo || exit 1
 	cp -R $(SOURCEDIR)/JavaApp/libs/caciocavallo17/* $(WORKINGDIR)/Hynis.app/libs_caciocavallo17 || exit 1
 	$(call METHOD_DIRCHECK,$(OUTPUTDIR)/Payload)
